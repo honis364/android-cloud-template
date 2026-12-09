@@ -23,7 +23,7 @@ async function api(path, options = {}) {
   const response = await fetch(path, { cache: 'no-store', ...options });
   if (!response.ok) {
     const detail = await response.json().catch(() => ({}));
-    throw new Error(detail.error || 'Could not reach the phone.');
+    throw new Error(detail.error || 'Не удалось подключиться к телефону.');
   }
   return response;
 }
@@ -62,7 +62,7 @@ function renderCatalog() {
     button.className = app.installed ? 'button' : 'button primary';
     button.type = 'button';
     button.disabled = !ready || appBusy;
-    button.textContent = app.installed ? 'Open' : 'Install';
+    button.textContent = app.installed ? 'Открыть' : 'Установить';
     button.setAttribute('aria-label', `${button.textContent} ${app.name}`);
     button.addEventListener('click', () => appAction(app));
     row.append(icon, description, button);
@@ -119,11 +119,11 @@ async function checkStatus() {
       const minutes = Math.max(1, Math.ceil(state.resourceSeconds / 60));
       select('#resource-footer').textContent = `Resources are checked again every 15 seconds. The deployment stops in about ${minutes} min if they are still insufficient. After adjusting resources, redeploy from Railway if the service has stopped.`;
     }
-    const caption = state.ready ? 'Android online' : blocked ? 'Waiting for resources' : 'Starting Android';
+    const caption = state.ready ? 'Android в сети' : blocked ? 'Ожидание ресурсов' : 'Загрузка Android';
     setReady(state.ready, caption, state.ready ? 'ready' : blocked ? 'blocked' : 'boot');
     if (previous !== ready || !apps.length) await refreshApps().catch(() => {});
   } catch {
-    setReady(false, 'Reconnecting…', 'offline');
+    setReady(false, 'Переподключение…', 'offline');
   } finally {
     window.setTimeout(checkStatus, 3500);
   }
@@ -134,14 +134,14 @@ async function updateScreen() {
   try {
     if (ready && !document.hidden) {
       const response = await api(`/api/screen?wait=1&since=${frameNumber}`);
-      delay = 0;
+      delay = 100;
       if (response.status !== 204) {
         const nextFrame = await response.blob();
         const previous = frameUrl;
-        frameNumber = response.headers.get('X-Frame') || '';
+        const nextNumber = response.headers.get('X-Frame') || '';
         frameUrl = URL.createObjectURL(nextFrame);
         screen.src = frameUrl;
-        await screen.decode().catch(() => {});
+        try { await screen.decode(); frameNumber = nextNumber; } catch { frameNumber = ''; }
         screen.hidden = false;
         waiting.hidden = true;
         if (previous) URL.revokeObjectURL(previous);
@@ -158,6 +158,7 @@ async function input(action) {
   if (!ready) return false;
   try {
     await post('/api/input', action);
+    frameNumber = '';
     message(controlMessage);
     return true;
   } catch (issue) {
@@ -175,7 +176,7 @@ function screenPosition(event) {
 screen.addEventListener('pointerdown', (event) => {
   if (!event.isPrimary || event.button !== 0 || !ready) return;
   event.preventDefault();
-  screen.setPointerCapture(event.pointerId);
+  try { screen.setPointerCapture(event.pointerId); } catch {}
   pointerStart = screenPosition(event);
 });
 screen.addEventListener('pointerup', (event) => {
@@ -215,11 +216,11 @@ async function appAction(app) {
 async function install(path, name, file) {
   appBusy = true;
   renderCatalog();
-  message(appMessage, file ? `Installing ${name}…` : `Downloading ${name}…`);
+  message(appMessage, file ? `Установка ${name}…` : `Загрузка ${name}…`);
   try {
     await post(path, file, file ? 'application/vnd.android.package-archive' : 'application/json');
     await refreshApps();
-    message(appMessage, `${name} installed.`);
+    message(appMessage, `${name} установлен.`);
   } catch (issue) {
     message(appMessage, issue.message, true);
   } finally {
@@ -232,7 +233,7 @@ fileInput.addEventListener('change', async () => {
   const [file] = fileInput.files;
   if (!file || appBusy) return;
   if (file.size > 100 * 1024 * 1024 || !file.name.toLowerCase().endsWith('.apk')) {
-    message(appMessage, 'Select an APK file of up to 100 MB.', true);
+    message(appMessage, 'Выберите APK до 100 МБ.', true);
   } else {
     await install('/api/apps/import', file.name, file);
   }
@@ -241,3 +242,8 @@ fileInput.addEventListener('change', async () => {
 
 checkStatus();
 updateScreen();
+
+const expand = select('#expand');
+expand.addEventListener('click', () => { const active = document.body.classList.toggle('expanded'); expand.textContent = active ? 'Свернуть' : 'На весь экран'; });
+window.addEventListener('pageshow', () => { frameNumber = ''; });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) frameNumber = ''; });
