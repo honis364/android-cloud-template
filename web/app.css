@@ -102,3 +102,14 @@ h1, h2, p { margin: 0; }
   .section-header { padding: 14px 15px; }
   .input-row input { font-size: 16px; }
 }
+
+body.expanded { overflow: hidden; background: #10141b; }
+body.expanded .device { position: fixed; inset: 0; z-index: 20; border: 0; border-radius: 0; background: #10141b; display: flex; flex-direction: column; }
+body.expanded .device > .section-header { position: absolute; z-index: 3; top: max(8px, env(safe-area-inset-top)); right: 8px; padding: 0; }
+body.expanded .device > .section-header > div, body.expanded .wake, body.expanded .navigation { display: none; }
+body.expanded .stage { flex: 1; min-height: 0; padding: 0; border: 0; background: #10141b; }
+body.expanded .device-frame { width: auto; height: 100dvh; max-width: 100vw; padding: 0; border-radius: 0; box-shadow: none; }
+body.expanded .display { height: 100%; border-radius: 0; }
+body.expanded .display img { height: 100%; width: auto; max-width: 100vw; object-fit: contain; }
+body.expanded #control-message { position: absolute; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 4; background: white; padding: 6px; border-radius: 6px; }
+.display img { -webkit-touch-callout: none; -webkit-user-select: none; }
