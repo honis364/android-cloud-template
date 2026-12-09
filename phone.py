@@ -88,7 +88,7 @@ class Phone:
         self.frame_type = 'image/jpeg'
         self.capture_ms = 0
         self.capture_mode = 'raw-jpeg'
-        self.fast_input = True
+        self.fast_input = False
 
     async def adb(self, *args, timeout=30, global_command=False):
         target = () if global_command else ("-s", ADB_ENDPOINT)
@@ -250,7 +250,7 @@ class Phone:
 
     async def publish_frame(self, frame, width, height, content_type):
         self.width, self.height = width, height
-        if frame != self.frame:
+        if frame != self.frame or time.monotonic() < self.interactive_until:
             async with self.frame_changed:
                 self.frame = frame
                 self.frame_type = content_type
@@ -258,7 +258,7 @@ class Phone:
                 self.frame_changed.notify_all()
 
     def refresh_after_action(self):
-        self.interactive_until = time.monotonic() + 1.5
+        self.interactive_until = time.monotonic() + 5.0
         self.capture_wakeup.set()
 
     async def capture_frames(self):
@@ -276,12 +276,12 @@ class Phone:
                 continue
             try:
                 if self.capture_mode == 'raw-jpeg':
-                    raw = await self.adb('exec-out', 'screencap', timeout=5)
+                    raw = await self.adb('exec-out', 'screencap', timeout=12)
                     frame, width, height = await asyncio.to_thread(encode_screenshot, raw)
                     content_type = 'image/jpeg'
                     failures = 0
                 else:
-                    frame = await self.adb('exec-out', 'screencap', '-p', timeout=8)
+                    frame = await self.adb('exec-out', 'screencap', '-p', timeout=15)
                     if not (frame.startswith(PNG_HEADER) and len(frame) >= 24 and frame[12:16] == b'IHDR'):
                         raise ValueError('Invalid PNG screenshot')
                     width, height = struct.unpack_from('>II', frame, 16)
