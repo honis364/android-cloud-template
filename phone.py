@@ -171,10 +171,24 @@ class Phone:
             LOG.warning("Use performance or sharp for ANDROID_DISPLAY_MODE. Starting in performance mode.")
             display_mode = "performance"
         width, height, density = DISPLAY_MODES[display_mode]
+        accel, cpu = "tcg,thread=multi", "max"
+        if os.path.exists("/dev/kvm") and os.access("/dev/kvm", os.R_OK | os.W_OK):
+            try:
+                fd = os.open("/dev/kvm", os.O_RDWR)
+                try:
+                    if fcntl.ioctl(fd, 0xAE00) == 12:
+                        vm = fcntl.ioctl(fd, 0xAE01, 0)
+                        os.close(vm)
+                        accel, cpu = "kvm", "host"
+                finally:
+                    os.close(fd)
+            except OSError as exc:
+                LOG.warning("KVM unavailable: %s", exc)
+        LOG.info("Android accelerator: %s", accel)
         self.qemu = await asyncio.create_subprocess_exec(
             "qemu-system-x86_64", "-nodefaults", "-display", "none", "-serial", "stdio", "-monitor", "none",
             "-qmp", f"unix:{self.qmp},server=on,wait=off", "-no-reboot",
-            "-machine", "q35", "-accel", "tcg,thread=multi", "-cpu", "max", "-smp", str(cpus), "-m", str(ram),
+            "-machine", "q35", "-accel", accel, "-cpu", cpu, "-smp", str(cpus), "-m", str(ram),
             "-kernel", str(APP / "linux-android"), "-append",
             "root=/dev/vda rw init=/init console=ttyS0 printk.devkmsg=on "
             "ip=10.0.2.15::10.0.2.2:255.255.255.0:redroid:eth0:off "
