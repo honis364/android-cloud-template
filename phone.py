@@ -222,6 +222,19 @@ class Phone:
                             await self.shell(*args, timeout=7)
                         except (PhoneError, TimeoutError):
                             LOG.warning('Android startup setting did not apply: %s', ' '.join(args[:3]))
+                    for args in (
+                        ('am', 'start', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.HOME'),
+                        ('cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.HOME'),
+                        ('dumpsys', 'activity', 'activities'),
+                    ):
+                        try:
+                            result = await self.shell(*args, timeout=20)
+                            lines = result.decode(errors='replace').splitlines()
+                            if args[0] == 'dumpsys':
+                                lines = [line for line in lines if 'ResumedActivity' in line or 'topResumedActivity' in line]
+                            LOG.info('Android launcher diagnostic: %s: %s', ' '.join(args[:3]), ' '.join(lines)[:600])
+                        except (PhoneError, TimeoutError) as exc:
+                            LOG.warning('Android launcher diagnostic failed: %s: %s', args[0], str(exc) or 'timeout')
                     self.ready.set()
                     LOG.info("Android ready in %.0fs", time.monotonic() - start)
             except (PhoneError, TimeoutError) as error:
